@@ -16,10 +16,7 @@ jobs:
           ZIP_FILE=$(find . -maxdepth 3 -name "*v5*fixed*.zip" | sort -V | tail -n 1)
           [ -z "$ZIP_FILE" ] && ZIP_FILE=$(find . -maxdepth 3 -name "*kotlin*.zip" | sort -V | tail -n 1)
           [ -z "$ZIP_FILE" ] && ZIP_FILE=$(find . -maxdepth 3 -name "*.zip" | sort -V | tail -n 1)
-          if [ -z "$ZIP_FILE" ]; then
-            echo "ZIP archive not found in repository!"
-            exit 1
-          fi
+          if [ -z "$ZIP_FILE" ]; then echo "ZIP archive not found"; exit 1; fi
           echo "Unpacking: $ZIP_FILE"
           rm -rf app/src
           unzip -o "$ZIP_FILE" -x ".github/*"
@@ -43,15 +40,14 @@ jobs:
         run: |
           UNSIGNED_APK=$(find app/build/outputs/apk/release -name "*.apk" | head -n 1)
           BUILD_TOOLS=$(ls -d "$ANDROID_HOME/build-tools/"* | sort -V | tail -n 1)
-
-          keytool -genkeypair -v \
-            -keystore vitreous.keystore \
-            -alias vitreous \
-            -keyalg RSA -keysize 2048 -validity 10000 \
-            -storepass vitreous123 -keypass vitreous123 \
-            -dname "CN=Vitreous, OU=Audio, O=Vitreous, L=City, ST=State, C=RU"
-
+          rm -f vitreous.keystore aligned.apk Vitreous-Kotlin-signed.apk
+          keytool -genkeypair -v -keystore vitreous.keystore -alias vitreous -keyalg RSA -keysize 2048 -validity 10000 -storepass vitreous123 -keypass vitreous123 -dname "CN=Vitreous, OU=Audio, O=Vitreous, L=City, ST=State, C=RU"
           "$BUILD_TOOLS/zipalign" -p -f 4 "$UNSIGNED_APK" aligned.apk
-          "$BUILD_TOOLS/apksigner" sign \
-            --ks vitreous.keystore \
-            --ks
+          "$BUILD_TOOLS/apksigner" sign --ks vitreous.keystore --ks-pass pass:vitreous123 --key-pass pass:vitreous123 --ks-key-alias vitreous --out Vitreous-Kotlin-signed.apk aligned.apk
+          "$BUILD_TOOLS/apksigner" verify Vitreous-Kotlin-signed.apk
+
+      - name: Upload Signed APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: vitreous-kotlin-apk
+          path: Vitreous-Kotlin-signed.apk
